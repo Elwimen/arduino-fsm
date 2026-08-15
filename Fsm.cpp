@@ -66,11 +66,18 @@ TimedTransition *Fsm::add_timed_transition(State *state_from, State *state_to,
   timed_transition.start = 0;
   timed_transition.interval = interval;
 
-  assert(m_num_timed_transitions < MAX_TIMED_TRANSITIONS);
+  // Bounds are enforced even in release builds: assert() compiles out under NDEBUG, and the
+  // caller has no other way to learn that the table is full.
+  if (m_num_timed_transitions >= MAX_TIMED_TRANSITIONS)
+    return NULL;
+
   m_timed_transitions[m_num_timed_transitions] = timed_transition;
   m_num_timed_transitions++;
 
-  return &m_timed_transitions[m_num_timed_transitions];
+  // Return the entry we just stored, not the next (unwritten) slot. Callers keep this pointer to
+  // adjust the interval later; the old value pointed one element past the new transition, and past
+  // the end of the array altogether on the final slot.
+  return &m_timed_transitions[m_num_timed_transitions - 1];
 }
 
 Transition Fsm::create_transition(State *state_from, State *state_to,
